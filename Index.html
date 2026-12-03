@@ -1,1 +1,218 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Engine</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11151d;color:#edf1f7;font-family:Arial,sans-serif;padding:16px 10px;display:flex;justify-content:center}
+.app{width:min(100%,520px)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{font-size:25px;margin:0}
+.sub{font-size:12px;color:#929cab;margin-top:4px}
+.panel{background:#202734;border:1px solid #303b4b;border-radius:12px;padding:12px;margin-bottom:12px}
+#status{font-weight:bold}
+#info{font-size:12px;color:#aab5c5;margin-top:5px}
+.board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border:4px solid #252d39;border-radius:8px;overflow:hidden;touch-action:manipulation}
+.sq{width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;user-select:none;touch-action:manipulation}
+.light{background:#e8dfc9}.dark{background:#76966b}
+.sq.selected{background:#e6d15c!important}
+.sq.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#17251b66;pointer-events:none}
+.sq.capture:after{content:"";position:absolute;inset:4px;border:5px solid #17251b77;border-radius:50%;pointer-events:none}
+.piece{pointer-events:none;position:relative;z-index:1;font-family:"DejaVu Sans",serif;font-size:clamp(28px,9vw,54px);line-height:1}
+.white-piece{color:white;text-shadow:0 2px 3px #333}
+.black-piece{color:#171a20;text-shadow:0 1px 1px #fff5}
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+button,select{flex:1;min-width:90px;border:1px solid #3a4657;background:#252e3c;color:white;padding:12px 8px;border-radius:10px;font-size:13px;font-weight:bold}
+button:active{background:#40516a}
+select{width:100%;margin-top:7px}
+label{font-size:12px;color:#aab5c5}
+#moves{font-size:13px;color:#c5cfdd;line-height:1.8;max-height:100px;overflow:auto}
+.engine-state{font-size:12px;color:#aab5c5;margin-top:7px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div><h1>Chess</h1><div class="sub">Stockfish 19 edition</div></div>
+ <div class="sub">ANDROID</div>
+</header>
+
+<div class="panel">
+ <div id="status">White to move</div>
+ <div id="info">Select a piece to see legal moves.</div>
+</div>
+
+<div class="board" id="board"></div>
+
+<div class="panel" style="margin-top:12px">
+ <label for="difficulty">ENGINE DIFFICULTY</label>
+ <select id="difficulty">
+  <option value="1">Level 1 · Easy</option>
+  <option value="3">Level 3</option>
+  <option value="5" selected>Level 5 · Normal</option>
+  <option value="10">Level 10</option>
+  <option value="15">Level 15 · Hard</option>
+  <option value="20">Level 20 · Very hard</option>
+ </select>
+ <div class="controls">
+  <button onclick="startEngineGame()">Play Stockfish</button>
+  <button onclick="stopEngine()">Stop engine</button>
+ </div>
+ <div class="engine-state" id="engineState">Engine: not loaded</div>
+</div>
+
+<div class="controls">
+ <button onclick="undo()">Undo</button>
+ <button onclick="flip()">Flip board</button>
+ <button onclick="newGame()">New game</button>
+</div>
+
+<div class="panel" style="margin-top:12px">
+ <label>MOVE HISTORY</label>
+ <div id="moves">No moves yet</div>
+</div>
+</div>
+
+<script>
+const icons={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+const files="abcdefgh";
+let board,turn,selected=null,legal=[],history=[],moveList=[],flipped=false,lastMove=null,over=false;
+let engine=null,engineReady=false,engineBusy=false,engineGame=false,engineColor="b";
+let positionFen="";
+
+function initial(){return [["r","n","b","q","k","b","n","r"],Array(8).fill("p"),...Array.from({length:4},()=>Array(8).fill(null)),Array(8).fill("P"),["R","N","B","Q","K","B","N","R"]];}
+function color(p){return p?(p===p.toUpperCase()?"w":"b"):null}
+function inside(r,c){return r>=0&&r<8&&c>=0&&c<8}
+function copyBoard(b){return b.map(row=>row.slice())}
+function square(r,c){return files[c]+(8-r)}
+function findKing(b,s){for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(b[r][c]===(s==="w"?"K":"k"))return [r,c];return null}
+function attacked(b,r,c,by){
+ const d=by==="w"?-1:1;
+ for(const dc of [-1,1]){let rr=r-d,cc=c+dc;if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"P":"p"))return true}
+ for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){let rr=r+dr,cc=c+dc;if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"N":"n"))return true}
+ for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(dr||dc){let rr=r+dr,cc=c+dc;if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"K":"k"))return true}}
+ const dirs=[[-1,0,["R","Q"]],[1,0,["R","Q"]],[0,-1,["R","Q"]],[0,1,["R","Q"]],[-1,-1,["B","Q"]],[-1,1,["B","Q"]],[1,-1,["B","Q"]],[1,1,["B","Q"]]];
+ for(const [dr,dc,types] of dirs){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){let p=b[rr][cc];if(p){if(color(p)===by&&types.includes(p.toUpperCase()))return true;break}rr+=dr;cc+=dc}}
+ return false;
+}
+function inCheck(b,s){const k=findKing(b,s);return k?attacked(b,k[0],k[1],s==="w"?"b":"w"):false}
+function pseudo(b,r,c){
+ const p=b[r][c],s=color(p),k=p.toUpperCase(),out=[];
+ if(!p)return out;
+ const add=(rr,cc)=>{if(!inside(rr,cc))return false;let t=b[rr][cc];if(t&&color(t)===s)return false;if(t&&t.toUpperCase()==="K")return false;out.push([rr,cc]);return !t};
+ if(k==="P"){
+  let d=s==="w"?-1:1,start=s==="w"?6:1;
+  if(inside(r+d,c)&&!b[r+d][c]){out.push([r+d,c]);if(r===start&&!b[r+2*d][c])out.push([r+2*d,c])}
+  for(let dc of [-1,1]){let rr=r+d,cc=c+dc;if(inside(rr,cc)&&b[rr][cc]&&color(b[rr][cc])!==s&&b[rr][cc].toUpperCase()!=="K")out.push([rr,cc])}
+ }
+ if(k==="N")for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(r+dr,c+dc);
+ if(["B","R","Q"].includes(k)){
+  let dirs=[];if(k!=="B")dirs.push([-1,0],[1,0],[0,-1],[0,1]);if(k!=="R")dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+  for(const [dr,dc] of dirs){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){let t=b[rr][cc];if(t&&color(t)===s)break;if(t&&t.toUpperCase()==="K")break;out.push([rr,cc]);if(t)break;rr+=dr;cc+=dc}}
+ }
+ if(k==="K")for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if(dr||dc)add(r+dr,c+dc);
+ return out;
+}
+function apply(b,from,to){
+ let n=copyBoard(b),p=n[from[0]][from[1]];
+ n[from[0]][from[1]]=null;
+ if(p==="P"&&to[0]===0)p="Q";
+ if(p==="p"&&to[0]===7)p="q";
+ n[to[0]][to[1]]=p;return n;
+}
+function getLegal(r,c){let p=board[r][c],s=color(p);if(!p)return [];return pseudo(board,r,c).filter(to=>!inCheck(apply(board,[r,c],to),s))}
+function allLegal(s){let out=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(color(board[r][c])===s)for(let to of getLegal(r,c))out.push([[r,c],to]);return out}
+function fen(){
+ let rows=[];
+ for(let r=0;r<8;r++){let row="",empty=0;for(let c=0;c<8;c++){let p=board[r][c];if(!p)empty++;else{if(empty)row+=empty;empty=0;row+=p}}if(empty)row+=empty;rows.push(row)}
+ return rows.join("/")+" "+(turn==="w"?"w":"b")+" - - 0 1";
+}
+function tap(r,c){
+ if(over||engineBusy)return;
+ let p=board[r][c];
+ if(selected&&legal.some(m=>m[0]===r&&m[1]===c)){move(selected,[r,c]);return}
+ if(p&&color(p)===turn){selected=[r,c];legal=getLegal(r,c)}else{selected=null;legal=[]}
+ render();
+}
+function move(from,to,fromEngine=false){
+ const p=board[from[0]][from[1]],capture=board[to[0]][to[1]];
+ history.push({board:copyBoard(board),turn,lastMove});
+ board=apply(board,from,to);
+ moveList.push(square(from[0],from[1])+(capture?"x":"-")+square(to[0],to[1]));
+ lastMove=[from,to];turn=turn==="w"?"b":"w";selected=null;legal=[];
+ const check=inCheck(board,turn),possible=allLegal(turn);
+ if(!possible.length){over=true;document.getElementById("status").textContent=check?(turn==="w"?"Black wins by checkmate":"White wins by checkmate"):"Draw by stalemate"}
+ else document.getElementById("status").textContent=(check?"Check! ":"")+(turn==="w"?"White":"Black")+" to move";
+ render();
+ if(engineGame&&!over&&turn===engineColor&&!fromEngine)engineMove();
+}
+function render(){
+ const el=document.getElementById("board");el.innerHTML="";
+ for(let i=0;i<64;i++){
+  let r0=Math.floor(i/8),c0=i%8,r=flipped?7-r0:r0,c=flipped?7-c0:c0;
+  let sq=document.createElement("div");sq.className="sq "+((r+c)%2===0?"light":"dark");
+  if(selected&&selected[0]===r&&selected[1]===c)sq.classList.add("selected");
+  if(lastMove&&lastMove.some(x=>x[0]===r&&x[1]===c))sq.classList.add("selected");
+  if(legal.some(m=>m[0]===r&&m[1]===c))sq.classList.add(board[r][c]?"capture":"target");
+  if(board[r][c]){let piece=document.createElement("span");piece.className="piece "+(color(board[r][c])==="w"?"white-piece":"black-piece");piece.textContent=icons[board[r][c]];sq.appendChild(piece)}
+  sq.addEventListener("click",()=>tap(r,c));
+  el.appendChild(sq);
+ }
+ document.getElementById("info").textContent=over?"Game finished":(engineGame?"Playing against Stockfish":"Select a piece to see its legal moves.");
+ document.getElementById("moves").textContent=moveList.length?moveList.map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):"No moves yet";
+}
+function undo(){
+ if(!history.length)return;
+ if(engineBusy)stopEngine();
+ let old=history.pop();board=old.board;turn=old.turn;lastMove=old.lastMove;moveList.pop();over=false;selected=null;legal=[];render();
+}
+function flip(){flipped=!flipped;render()}
+function newGame(){stopEngine();board=initial();turn="w";selected=null;legal=[];history=[];moveList=[];lastMove=null;over=false;engineGame=false;render();document.getElementById("status").textContent="White to move"}
+function setEngineState(t){document.getElementById("engineState").textContent="Engine: "+t}
+function loadEngine(){
+ if(engine)return true;
+ try{
+  engine=new Worker("./stockfish.js");
+  engine.onmessage=e=>{
+   let msg=typeof e.data==="string"?e.data:"";
+   if(msg==="uciok"){engine.postMessage("isready")}
+   if(msg==="readyok"){engineReady=true;setEngineState("ready")}
+   if(msg.startsWith("bestmove")){
+    engineBusy=false;
+    let m=msg.split(/\s+/)[1];
+    if(m&&m!=="(none)"&&engineGame&&!over&&turn===engineColor){
+     let from=[8-parseInt(m[1]),files.indexOf(m[0])];
+     let to=[8-parseInt(m[3]),files.indexOf(m[2])];
+     if(inside(...from)&&inside(...to)&&board[from[0]][from[1]]&&color(board[from[0]][from[1]])===turn)move(from,to,true);
+    }
+   }
+  };
+  engine.onerror=()=>{setEngineState("failed to load. Check engine files.");engineReady=false};
+  engine.postMessage("uci");
+  setEngineState("loading");
+  return true;
+ }catch(e){setEngineState("could not start");return false}
+}
+function startEngineGame(){
+ if(!loadEngine())return;
+ engineGame=true;engineColor="b";
+ document.getElementById("status").textContent="Your move as White";
+ if(turn===engineColor)engineMove();
+}
+function engineMove(){
+ if(!engine||!engineReady||engineBusy||over)return;
+ engineBusy=true;setEngineState("thinking...");
+ engine.postMessage("ucinewgame");
+ engine.postMessage("setoption name Skill Level value "+document.getElementById("difficulty").value);
+ engine.postMessage("position fen "+fen());
+ engine.postMessage("go movetime 1200");
+}
+function stopEngine(){engineGame=false;engineBusy=false;if(engine){engine.postMessage("stop");setEngineState(engineReady?"ready":"stopped")}}
+newGame();
+</script>
+</body>
+  </html>
+  
