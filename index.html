@@ -5,158 +5,77 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess | Stockfish 19</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
 <style>
 *{box-sizing:border-box}
-
 body{
- margin:0;
- background:#11151d;
- color:#edf1f7;
- font-family:Arial,sans-serif;
- padding:16px 10px;
- display:flex;
- justify-content:center;
+ margin:0;background:#11151d;color:#edf1f7;
+ font-family:Arial,sans-serif;padding:16px 10px;
+ display:flex;justify-content:center
 }
-
 .app{width:min(100%,520px)}
-
-header{
- display:flex;
- justify-content:space-between;
- align-items:center;
- margin-bottom:14px;
-}
-
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 h1{font-size:25px;margin:0}
 .sub{font-size:12px;color:#929cab;margin-top:4px}
-
-.panel{
- background:#202734;
- border:1px solid #303b4b;
- border-radius:12px;
- padding:12px;
- margin-bottom:12px;
-}
-
+.panel{background:#202734;border:1px solid #303b4b;border-radius:12px;padding:12px;margin-bottom:12px}
 #status{font-weight:bold}
 #info{font-size:12px;color:#aab5c5;margin-top:5px}
-
 .board{
- width:100%;
- aspect-ratio:1;
- display:grid;
+ width:100%;aspect-ratio:1;display:grid;
  grid-template-columns:repeat(8,1fr);
  grid-template-rows:repeat(8,1fr);
- border:4px solid #252d39;
- border-radius:8px;
- overflow:hidden;
- touch-action:manipulation;
+ border:4px solid #252d39;border-radius:8px;
+ overflow:hidden;touch-action:manipulation
 }
-
 .sq{
- width:100%;
- height:100%;
- display:flex;
- align-items:center;
- justify-content:center;
- position:relative;
- cursor:pointer;
- user-select:none;
- touch-action:manipulation;
+ width:100%;height:100%;display:flex;align-items:center;
+ justify-content:center;position:relative;cursor:pointer;
+ user-select:none;touch-action:manipulation
 }
-
 .light{background:#e8dfc9}
 .dark{background:#76966b}
 .sq.selected{background:#e6d15c!important}
-
 .sq.target:after{
- content:"";
- position:absolute;
- width:25%;
- height:25%;
- border-radius:50%;
- background:#17251b66;
- pointer-events:none;
+ content:"";position:absolute;width:25%;height:25%;
+ border-radius:50%;background:#17251b66;pointer-events:none
 }
-
 .sq.capture:after{
- content:"";
- position:absolute;
- inset:4px;
- border:5px solid #17251b77;
- border-radius:50%;
- pointer-events:none;
+ content:"";position:absolute;inset:4px;
+ border:5px solid #17251b77;border-radius:50%;pointer-events:none
 }
-
 .piece{
- pointer-events:none;
- position:relative;
- z-index:1;
- font-family:"DejaVu Sans",serif;
- font-size:clamp(28px,9vw,54px);
- line-height:1;
+ pointer-events:none;position:relative;z-index:1;
+ font-family:"DejaVu Sans",serif;font-size:clamp(28px,9vw,54px);
+ line-height:1
 }
-
 .white-piece{color:white;text-shadow:0 2px 3px #333}
 .black-piece{color:#171a20;text-shadow:0 1px 1px #fff5}
-
-.controls{
- display:flex;
- gap:8px;
- margin-top:12px;
- flex-wrap:wrap;
-}
-
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 button{
- flex:1;
- min-width:90px;
- border:1px solid #3a4657;
- background:#252e3c;
- color:white;
- padding:12px 8px;
- border-radius:10px;
- font-size:13px;
- font-weight:bold;
+ flex:1;min-width:90px;border:1px solid #3a4657;
+ background:#252e3c;color:white;padding:12px 8px;
+ border-radius:10px;font-size:13px;font-weight:bold
 }
-
 button:active{background:#40516a}
-
+button:disabled{opacity:.4}
 label{font-size:12px;color:#aab5c5}
-
-#eloSlider{
- width:100%;
- accent-color:#76966b;
- margin:18px 0;
+input[type=range]{width:100%;accent-color:#76966b;margin:18px 0}
+input[type=text]{
+ width:100%;background:#11151d;color:white;
+ border:1px solid #465367;border-radius:9px;
+ padding:13px;font-size:18px;text-align:center;
+ letter-spacing:3px;text-transform:uppercase
 }
-
-.elo-number{
- font-size:34px;
- font-weight:bold;
- text-align:center;
- margin:12px 0;
+.elo-number{font-size:34px;font-weight:bold;text-align:center;margin:12px 0}
+.elo-labels{display:flex;justify-content:space-between;font-size:12px;color:#aab5c5}
+.engine-state{font-size:12px;color:#aab5c5;margin-top:9px}
+#moves{font-size:13px;color:#c5cfdd;line-height:1.8;max-height:100px;overflow:auto}
+.party-code{
+ font-size:30px;font-weight:bold;letter-spacing:5px;
+ text-align:center;margin:12px 0;color:#a9d68d
 }
-
-.elo-labels{
- display:flex;
- justify-content:space-between;
- font-size:12px;
- color:#aab5c5;
-}
-
-.engine-state{
- font-size:12px;
- color:#aab5c5;
- margin-top:9px;
-}
-
-#moves{
- font-size:13px;
- color:#c5cfdd;
- line-height:1.8;
- max-height:100px;
- overflow:auto;
-}
+.small{font-size:12px;color:#aab5c5;text-align:center}
 </style>
 </head>
 
@@ -179,18 +98,36 @@ label{font-size:12px;color:#aab5c5}
 <div class="board" id="board"></div>
 
 <div class="panel" style="margin-top:12px">
- <label for="eloSlider">STOCKFISH ELO</label>
+ <b>ONLINE MULTIPLAYER</b>
+ <div class="small" id="partyStatus" style="margin-top:8px">
+ Not connected
+ </div>
 
+ <div id="partyCodeDisplay" class="party-code" style="display:none"></div>
+
+ <div class="controls">
+  <button onclick="createParty()">Create Party</button>
+  <button onclick="leaveParty()">Leave Party</button>
+ </div>
+
+ <div style="margin-top:12px">
+  <input id="joinCode" type="text" maxlength="6" placeholder="ENTER PARTY CODE">
+ </div>
+
+ <div class="controls">
+  <button onclick="joinParty()">Join Party</button>
+ </div>
+
+ <div class="small" id="partyHelp" style="margin-top:10px">
+ Create a party or enter a friend's code.
+ </div>
+</div>
+
+<div class="panel">
+ <label for="eloSlider">STOCKFISH ELO</label>
  <div class="elo-number" id="eloValue">1200</div>
 
- <input
-  type="range"
-  id="eloSlider"
-  min="50"
-  max="3650"
-  step="50"
-  value="1200"
- >
+ <input type="range" id="eloSlider" min="50" max="3650" step="50" value="1200">
 
  <div class="elo-labels">
   <span>50 ELO</span>
@@ -206,9 +143,7 @@ label{font-size:12px;color:#aab5c5}
   <button onclick="stopEngine()">Stop engine</button>
  </div>
 
- <div class="engine-state" id="engineState">
-  Engine: not loaded
- </div>
+ <div class="engine-state" id="engineState">Engine: not loaded</div>
 </div>
 
 <div class="controls">
@@ -235,26 +170,24 @@ const files="abcdefgh";
 let board,turn,selected=null,legal=[],history=[],moveList=[];
 let flipped=false,lastMove=null,over=false;
 
-let engine=null;
-let engineReady=false;
-let engineBusy=false;
-let engineGame=false;
-let engineColor="b";
+let engine=null,engineReady=false,engineBusy=false;
+let engineGame=false,engineColor="b";
+
+let peer=null,connection=null;
+let multiplayer=false,myColor=null;
+let partyCode=null,partyHost=false;
 
 const eloSlider=document.getElementById("eloSlider");
 const eloValue=document.getElementById("eloValue");
 const eloDescription=document.getElementById("eloDescription");
 
 function eloToSkill(elo){
- return Math.max(0,Math.min(20,
-  Math.round(((elo-50)/3600)*20)
- ));
+ return Math.max(0,Math.min(20,Math.round(((elo-50)/3600)*20)));
 }
 
 function updateElo(){
  const elo=Number(eloSlider.value);
  eloValue.textContent=elo;
-
  eloDescription.textContent=
   elo<800?"Beginner strength estimate":
   elo<1200?"Casual strength estimate":
@@ -263,7 +196,6 @@ function updateElo(){
   elo<2500?"Expert strength estimate":
   "Maximum Stockfish skill setting";
 }
-
 eloSlider.addEventListener("input",updateElo);
 updateElo();
 
@@ -280,36 +212,22 @@ function initial(){
 function color(p){
  return p?(p===p.toUpperCase()?"w":"b"):null;
 }
-
-function inside(r,c){
- return r>=0&&r<8&&c>=0&&c<8;
-}
-
-function copyBoard(b){
- return b.map(row=>row.slice());
-}
-
-function square(r,c){
- return files[c]+(8-r);
-}
+function inside(r,c){return r>=0&&r<8&&c>=0&&c<8}
+function copyBoard(b){return b.map(row=>row.slice())}
+function square(r,c){return files[c]+(8-r)}
 
 function findKing(b,s){
- for(let r=0;r<8;r++){
-  for(let c=0;c<8;c++){
-   if(b[r][c]===(s==="w"?"K":"k"))return [r,c];
-  }
- }
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+  if(b[r][c]===(s==="w"?"K":"k"))return [r,c];
  return null;
 }
 
 function attacked(b,r,c,by){
  const d=by==="w"?-1:1;
-
  for(const dc of [-1,1]){
   let rr=r-d,cc=c+dc;
   if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"P":"p"))return true;
  }
-
  for(const [dr,dc] of [
   [-2,-1],[-2,1],[-1,-2],[-1,2],
   [1,-2],[1,2],[2,-1],[2,1]
@@ -317,39 +235,29 @@ function attacked(b,r,c,by){
   let rr=r+dr,cc=c+dc;
   if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"N":"n"))return true;
  }
-
- for(let dr=-1;dr<=1;dr++){
-  for(let dc=-1;dc<=1;dc++){
-   if(dr||dc){
-    let rr=r+dr,cc=c+dc;
-    if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"K":"k"))return true;
-   }
+ for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+  if(dr||dc){
+   let rr=r+dr,cc=c+dc;
+   if(inside(rr,cc)&&b[rr][cc]===(by==="w"?"K":"k"))return true;
   }
  }
-
  const dirs=[
   [-1,0,["R","Q"]],[1,0,["R","Q"]],
   [0,-1,["R","Q"]],[0,1,["R","Q"]],
   [-1,-1,["B","Q"]],[-1,1,["B","Q"]],
   [1,-1,["B","Q"]],[1,1,["B","Q"]]
  ];
-
  for(const [dr,dc,types] of dirs){
   let rr=r+dr,cc=c+dc;
-
   while(inside(rr,cc)){
    let p=b[rr][cc];
-
    if(p){
     if(color(p)===by&&types.includes(p.toUpperCase()))return true;
     break;
    }
-
-   rr+=dr;
-   cc+=dc;
+   rr+=dr;cc+=dc;
   }
  }
-
  return false;
 }
 
@@ -359,172 +267,106 @@ function inCheck(b,s){
 }
 
 function pseudo(b,r,c){
- const p=b[r][c];
- const s=color(p);
- const k=p.toUpperCase();
- const out=[];
-
+ const p=b[r][c],s=color(p),k=p?.toUpperCase(),out=[];
  if(!p)return out;
 
  const add=(rr,cc)=>{
   if(!inside(rr,cc))return false;
-
   let t=b[rr][cc];
-
   if(t&&color(t)===s)return false;
   if(t&&t.toUpperCase()==="K")return false;
-
   out.push([rr,cc]);
   return !t;
  };
 
  if(k==="P"){
-  let d=s==="w"?-1:1;
-  let start=s==="w"?6:1;
-
+  let d=s==="w"?-1:1,start=s==="w"?6:1;
   if(inside(r+d,c)&&!b[r+d][c]){
    out.push([r+d,c]);
-
-   if(r===start&&!b[r+2*d][c]){
-    out.push([r+2*d,c]);
-   }
+   if(r===start&&!b[r+2*d][c])out.push([r+2*d,c]);
   }
-
   for(let dc of [-1,1]){
    let rr=r+d,cc=c+dc;
-
-   if(
-    inside(rr,cc)&&
-    b[rr][cc]&&
-    color(b[rr][cc])!==s&&
-    b[rr][cc].toUpperCase()!=="K"
-   ){
+   if(inside(rr,cc)&&b[rr][cc]&&color(b[rr][cc])!==s&&b[rr][cc].toUpperCase()!=="K")
     out.push([rr,cc]);
-   }
   }
  }
-
  if(k==="N"){
   for(const [dr,dc] of [
    [-2,-1],[-2,1],[-1,-2],[-1,2],
    [1,-2],[1,2],[2,-1],[2,1]
-  ]){
-   add(r+dr,c+dc);
-  }
+  ])add(r+dr,c+dc);
  }
-
  if(["B","R","Q"].includes(k)){
   let dirs=[];
-
   if(k!=="B")dirs.push([-1,0],[1,0],[0,-1],[0,1]);
   if(k!=="R")dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
-
   for(const [dr,dc] of dirs){
    let rr=r+dr,cc=c+dc;
-
    while(inside(rr,cc)){
     let t=b[rr][cc];
-
     if(t&&color(t)===s)break;
     if(t&&t.toUpperCase()==="K")break;
-
     out.push([rr,cc]);
-
     if(t)break;
-
-    rr+=dr;
-    cc+=dc;
+    rr+=dr;cc+=dc;
    }
   }
  }
-
  if(k==="K"){
-  for(let dr=-1;dr<=1;dr++){
-   for(let dc=-1;dc<=1;dc++){
-    if(dr||dc)add(r+dr,c+dc);
-   }
-  }
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)
+   if(dr||dc)add(r+dr,c+dc);
  }
-
  return out;
 }
 
 function apply(b,from,to){
- let n=copyBoard(b);
- let p=n[from[0]][from[1]];
-
+ let n=copyBoard(b),p=n[from[0]][from[1]];
  n[from[0]][from[1]]=null;
-
  if(p==="P"&&to[0]===0)p="Q";
  if(p==="p"&&to[0]===7)p="q";
-
  n[to[0]][to[1]]=p;
-
  return n;
 }
 
 function getLegal(r,c){
- let p=board[r][c];
- let s=color(p);
-
+ let p=board[r][c],s=color(p);
  if(!p)return [];
-
- return pseudo(board,r,c).filter(to=>
-  !inCheck(apply(board,[r,c],to),s)
- );
+ return pseudo(board,r,c).filter(to=>!inCheck(apply(board,[r,c],to),s));
 }
 
 function allLegal(s){
  let out=[];
-
- for(let r=0;r<8;r++){
-  for(let c=0;c<8;c++){
-   if(color(board[r][c])===s){
-    for(let to of getLegal(r,c)){
-     out.push([[r,c],to]);
-    }
-   }
-  }
- }
-
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+  if(color(board[r][c])===s)
+   for(let to of getLegal(r,c))out.push([[r,c],to]);
  return out;
 }
 
 function fen(){
  let rows=[];
-
  for(let r=0;r<8;r++){
   let row="",empty=0;
-
   for(let c=0;c<8;c++){
    let p=board[r][c];
-
-   if(!p){
-    empty++;
-   }else{
-    if(empty)row+=empty;
-    empty=0;
-    row+=p;
-   }
+   if(!p)empty++;
+   else{if(empty)row+=empty;empty=0;row+=p}
   }
-
   if(empty)row+=empty;
   rows.push(row);
  }
-
  return rows.join("/")+" "+(turn==="w"?"w":"b")+" - - 0 1";
 }
 
 function tap(r,c){
  if(over||engineBusy)return;
+ if(multiplayer&&(!connection||turn!==myColor))return;
 
  let p=board[r][c];
-
  if(selected&&legal.some(m=>m[0]===r&&m[1]===c)){
   move(selected,[r,c]);
   return;
  }
-
  if(p&&color(p)===turn){
   selected=[r,c];
   legal=getLegal(r,c);
@@ -532,46 +374,34 @@ function tap(r,c){
   selected=null;
   legal=[];
  }
-
  render();
 }
 
-function move(from,to,fromEngine=false){
- const capture=board[to[0]][to[1]];
+function move(from,to,fromEngine=false,fromRemote=false){
+ if(multiplayer&&!fromRemote&&turn!==myColor)return;
 
- history.push({
-  board:copyBoard(board),
-  turn,
-  lastMove
- });
+ const capture=board[to[0]][to[1]];
+ history.push({board:copyBoard(board),turn,lastMove});
 
  board=apply(board,from,to);
-
- moveList.push(
-  square(from[0],from[1])+
-  (capture?"x":"-")+
-  square(to[0],to[1])
- );
-
+ moveList.push(square(from[0],from[1])+(capture?"x":"-")+square(to[0],to[1]));
  lastMove=[from,to];
  turn=turn==="w"?"b":"w";
- selected=null;
- legal=[];
+ selected=null;legal=[];
 
  const check=inCheck(board,turn);
  const possible=allLegal(turn);
-
  if(!possible.length){
   over=true;
-
   document.getElementById("status").textContent=
-   check
-    ?(turn==="w"?"Black wins by checkmate":"White wins by checkmate")
-    :"Draw by stalemate";
+   check?(turn==="w"?"Black wins by checkmate":"White wins by checkmate"):"Draw by stalemate";
  }else{
   document.getElementById("status").textContent=
-   (check?"Check! ":"")+
-   (turn==="w"?"White":"Black")+" to move";
+   (check?"Check! ":"")+(turn==="w"?"White":"Black")+" to move";
+ }
+
+ if(multiplayer&&!fromRemote&&connection&&connection.open){
+  connection.send({type:"move",from,to});
  }
 
  render();
@@ -584,96 +414,54 @@ function move(from,to,fromEngine=false){
 function render(){
  const el=document.getElementById("board");
  el.innerHTML="";
-
  for(let i=0;i<64;i++){
-  let r0=Math.floor(i/8);
-  let c0=i%8;
-
-  let r=flipped?7-r0:r0;
-  let c=flipped?7-c0:c0;
-
+  let r0=Math.floor(i/8),c0=i%8;
+  let r=flipped?7-r0:r0,c=flipped?7-c0:c0;
   let sq=document.createElement("div");
-
   sq.className="sq "+((r+c)%2===0?"light":"dark");
-
-  if(selected&&selected[0]===r&&selected[1]===c){
-   sq.classList.add("selected");
-  }
-
-  if(lastMove&&lastMove.some(x=>x[0]===r&&x[1]===c)){
-   sq.classList.add("selected");
-  }
-
-  if(legal.some(m=>m[0]===r&&m[1]===c)){
-   sq.classList.add(board[r][c]?"capture":"target");
-  }
-
+  if(selected&&selected[0]===r&&selected[1]===c)sq.classList.add("selected");
+  if(lastMove&&lastMove.some(x=>x[0]===r&&x[1]===c))sq.classList.add("selected");
+  if(legal.some(m=>m[0]===r&&m[1]===c))sq.classList.add(board[r][c]?"capture":"target");
   if(board[r][c]){
    let piece=document.createElement("span");
-
-   piece.className=
-    "piece "+(color(board[r][c])==="w"?"white-piece":"black-piece");
-
+   piece.className="piece "+(color(board[r][c])==="w"?"white-piece":"black-piece");
    piece.textContent=icons[board[r][c]];
    sq.appendChild(piece);
   }
-
   sq.addEventListener("click",()=>tap(r,c));
   el.appendChild(sq);
  }
-
  document.getElementById("info").textContent=
-  over
-   ?"Game finished"
-   :(engineGame?"Playing against Stockfish":"Select a piece to see legal moves.");
-
+  over?"Game finished":
+  multiplayer?("Online multiplayer. You are "+(myColor==="w"?"White":"Black")+"."):
+  engineGame?"Playing against Stockfish":"Select a piece to see legal moves.";
  document.getElementById("moves").textContent=
-  moveList.length
-   ?moveList.map((m,i)=>
-     (i%2===0?Math.floor(i/2)+1+". ":"")+m
-    ).join("  ")
-   :"No moves yet";
+  moveList.length?moveList.map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):"No moves yet";
 }
 
 function undo(){
+ if(multiplayer){
+  alert("Undo is disabled during online multiplayer.");
+  return;
+ }
  if(!history.length)return;
-
  if(engineBusy)stopEngine();
-
  let old=history.pop();
-
- board=old.board;
- turn=old.turn;
- lastMove=old.lastMove;
-
- moveList.pop();
- over=false;
- selected=null;
- legal=[];
-
+ board=old.board;turn=old.turn;lastMove=old.lastMove;
+ moveList.pop();over=false;selected=null;legal=[];
  render();
 }
-
-function flip(){
- flipped=!flipped;
- render();
-}
+function flip(){flipped=!flipped;render()}
 
 function newGame(){
+ if(multiplayer){
+  alert("Leave the party before starting a new game.");
+  return;
+ }
  stopEngine();
-
- board=initial();
- turn="w";
- selected=null;
- legal=[];
- history=[];
- moveList=[];
- lastMove=null;
- over=false;
- engineGame=false;
-
+ board=initial();turn="w";selected=null;legal=[];
+ history=[];moveList=[];lastMove=null;over=false;engineGame=false;
  render();
-
  document.getElementById("status").textContent="White to move";
 }
 
@@ -683,65 +471,33 @@ function setEngineState(t){
 
 function loadEngine(){
  if(engine)return true;
-
  try{
   engine=new Worker("./stockfish-19-lite-single.js");
-
   engine.onmessage=e=>{
    let msg=typeof e.data==="string"?e.data:"";
-
-   if(msg==="uciok"){
-    engine.postMessage("isready");
-   }
-
+   if(msg==="uciok")engine.postMessage("isready");
    if(msg==="readyok"){
-    engineReady=true;
-    setEngineState("ready");
-
-    if(engineGame&&!over&&turn===engineColor){
-     engineMove();
-    }
+    engineReady=true;setEngineState("ready");
+    if(engineGame&&!over&&turn===engineColor)engineMove();
    }
-
    if(msg.startsWith("bestmove")){
     engineBusy=false;
-
     let m=msg.split(/\s+/)[1];
-
     if(m&&m!=="(none)"&&engineGame&&!over&&turn===engineColor){
-     let from=[
-      8-parseInt(m[1]),
-      files.indexOf(m[0])
-     ];
-
-     let to=[
-      8-parseInt(m[3]),
-      files.indexOf(m[2])
-     ];
-
-     if(
-      inside(...from)&&
-      inside(...to)&&
-      board[from[0]][from[1]]&&
-      color(board[from[0]][from[1]])===turn
-     ){
+     let from=[8-parseInt(m[1]),files.indexOf(m[0])];
+     let to=[8-parseInt(m[3]),files.indexOf(m[2])];
+     if(inside(...from)&&inside(...to)&&board[from[0]][from[1]]&&color(board[from[0]][from[1]])===turn)
       move(from,to,true);
-     }
     }
    }
   };
-
   engine.onerror=()=>{
    setEngineState("failed to load. Check engine files.");
-   engineReady=false;
-   engineBusy=false;
+   engineReady=false;engineBusy=false;
   };
-
   engine.postMessage("uci");
   setEngineState("loading");
-
   return true;
-
  }catch(e){
   setEngineState("could not start");
   return false;
@@ -749,46 +505,206 @@ function loadEngine(){
 }
 
 function startEngineGame(){
- if(!loadEngine())return;
-
- engineGame=true;
- engineColor="b";
-
- document.getElementById("status").textContent="Your move as White";
-
- if(engineReady&&turn===engineColor){
-  engineMove();
+ if(multiplayer){
+  alert("Leave your party before starting Stockfish.");
+  return;
  }
+ if(!loadEngine())return;
+ engineGame=true;engineColor="b";
+ document.getElementById("status").textContent="Your move as White";
+ if(engineReady&&turn===engineColor)engineMove();
 }
 
 function engineMove(){
  if(!engine||!engineReady||engineBusy||over)return;
-
- engineBusy=true;
- setEngineState("thinking...");
-
- const elo=Number(eloSlider.value);
- const skill=eloToSkill(elo);
-
+ engineBusy=true;setEngineState("thinking...");
+ const skill=eloToSkill(Number(eloSlider.value));
  engine.postMessage("ucinewgame");
  engine.postMessage("setoption name Skill Level value "+skill);
-
  engine.postMessage("position fen "+fen());
  engine.postMessage("go movetime 1200");
 }
 
 function stopEngine(){
- engineGame=false;
- engineBusy=false;
-
+ engineGame=false;engineBusy=false;
  if(engine){
   engine.postMessage("stop");
   setEngineState(engineReady?"ready":"stopped");
  }
 }
 
+/* MULTIPLAYER */
+
+function partyMessage(t){
+ document.getElementById("partyStatus").textContent=t;
+}
+
+function makeCode(){
+ const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ let code="";
+ for(let i=0;i<6;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+ return code;
+}
+
+function setupConnection(conn){
+ connection=conn;
+
+ conn.on("open",()=>{
+  multiplayer=true;
+  engineGame=false;
+  stopEngine();
+  partyMessage("Connected! You are "+(myColor==="w"?"White":"Black"));
+  document.getElementById("partyHelp").textContent="You are connected. Make your move when it is your turn.";
+  document.getElementById("partyCodeDisplay").style.display=partyHost?"block":"none";
+
+  if(partyHost){
+   conn.send({
+    type:"state",
+    board,turn,moveList,lastMove,over
+   });
+  }
+  render();
+ });
+
+ conn.on("data",data=>{
+  if(!data||typeof data!=="object")return;
+
+  if(data.type==="state"&&!partyHost){
+   board=data.board;
+   turn=data.turn;
+   moveList=data.moveList||[];
+   lastMove=data.lastMove||null;
+   over=!!data.over;
+   history=[];selected=null;legal=[];
+   document.getElementById("status").textContent=over?"Game finished":(turn==="w"?"White":"Black")+" to move";
+   render();
+  }
+
+  if(data.type==="move"){
+   if(!multiplayer||turn===myColor||over)return;
+   const from=data.from,to=data.to;
+   if(!Array.isArray(from)||!Array.isArray(to))return;
+   if(!inside(from[0],from[1])||!inside(to[0],to[1]))return;
+   if(color(board[from[0]][from[1]])!==turn)return;
+   const possible=getLegal(from[0],from[1]);
+   if(!possible.some(m=>m[0]===to[0]&&m[1]===to[1]))return;
+   move(from,to,false,true);
+  }
+ });
+
+ conn.on("close",()=>{
+  partyMessage("Other player disconnected");
+  multiplayer=false;
+  connection=null;
+  myColor=null;
+  document.getElementById("partyHelp").textContent="The other player left the game.";
+  render();
+ });
+
+ conn.on("error",()=>{
+  partyMessage("Connection error");
+ });
+}
+
+function createParty(){
+ if(typeof Peer==="undefined"){
+  partyMessage("PeerJS failed to load. Check your internet connection.");
+  return;
+ }
+ leaveParty();
+ stopEngine();
+ engineGame=false;
+ newGame();
+
+ partyHost=true;
+ myColor="w";
+ flipped=false;
+
+ partyCode=makeCode();
+ const peerId="chess-"+partyCode.toLowerCase();
+
+ partyMessage("Creating party...");
+ document.getElementById("partyCodeDisplay").textContent=partyCode;
+ document.getElementById("partyCodeDisplay").style.display="block";
+ document.getElementById("partyHelp").textContent="Share this code with your friend. Waiting for player 2...";
+
+ peer=new Peer(peerId);
+
+ peer.on("open",()=>{
+  partyMessage("Party created. Waiting for opponent...");
+ });
+
+ peer.on("connection",conn=>{
+  if(connection){
+   conn.close();
+   return;
+  }
+  myColor="w";
+  setupConnection(conn);
+ });
+
+ peer.on("error",err=>{
+  partyMessage(err.type==="unavailable-id"?"That party code already exists. Create another party.":"Connection error: "+err.type);
+ });
+
+ render();
+}
+
+function joinParty(){
+ if(typeof Peer==="undefined"){
+  partyMessage("PeerJS failed to load. Check your internet connection.");
+  return;
+ }
+ const code=document.getElementById("joinCode").value.trim().toUpperCase();
+ if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){
+  partyMessage("Enter a valid six-character party code.");
+  return;
+ }
+
+ leaveParty();
+ stopEngine();
+ engineGame=false;
+ board=initial();turn="w";selected=null;legal=[];
+ history=[];moveList=[];lastMove=null;over=false;
+ flipped=true;
+ partyHost=false;
+ myColor="b";
+ partyCode=code;
+
+ partyMessage("Connecting to "+code+"...");
+ document.getElementById("partyCodeDisplay").style.display="none";
+ document.getElementById("partyHelp").textContent="Connecting to the host...";
+
+ peer=new Peer();
+
+ peer.on("open",()=>{
+  connection=peer.connect("chess-"+code.toLowerCase(),{reliable:true});
+  setupConnection(connection);
+ });
+
+ peer.on("error",err=>{
+  partyMessage(err.type==="peer-unavailable"?"Party not found. Check the code.":"Connection error: "+err.type);
+ });
+
+ render();
+}
+
+function leaveParty(){
+ if(connection){
+  try{connection.close()}catch(e){}
+ }
+ if(peer){
+  try{peer.destroy()}catch(e){}
+ }
+ connection=null;peer=null;
+ multiplayer=false;myColor=null;partyCode=null;partyHost=false;
+ document.getElementById("partyCodeDisplay").style.display="none";
+ partyMessage("Not connected");
+ document.getElementById("partyHelp").textContent="Create a party or enter a friend's code.";
+}
+
 newGame();
 </script>
 </body>
-   </html>
+                                </html>
  
